@@ -1,14 +1,14 @@
 {
   "name": "Любожаю",
   "short_name": "Любожаю",
-  "description": "Наше уютное пространство для двоих: счётчик с 18 марта 2025, офлайн-связь после 17:00, SMS-синхронизация, мини-игры, колесо вечера, купоны и общие списки.",
-  "lang": "ru",
-  "start_url": "./index.html",
+  "description": "Наше уютное приложение для двоих: счётчик любви с 18 марта 2025, 6 мини-игр, покупки, дела, капсулы тепла, связь после 17:00 и синхронизация через Supabase.",
+  "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#FFF7F5",
-  "theme_color": "#D94D6D",
+  "background_color": "#171015",
+  "theme_color": "#e06c82",
+  "lang": "ru",
   "categories": [
     "lifestyle",
     "social",
@@ -19,19 +19,19 @@
       "src": "./icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
-      "purpose": "any"
+      "purpose": "any maskable"
     },
     {
       "src": "./icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any"
+      "purpose": "any maskable"
     },
     {
-      "src": "./icon-512.png",
-      "sizes": "512x512",
+      "src": "./apple-touch-icon.png",
+      "sizes": "180x180",
       "type": "image/png",
-      "purpose": "maskable"
+      "purpose": "any"
     }
   ]
 }

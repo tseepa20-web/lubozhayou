@@ -1,6 +1,5 @@
-/* Service Worker для PWA «Любожаю» — полная офлайн-работа после 17:00 */
-const CACHE_NAME = 'lyubozhayu-v2.0.0';
-const APP_ASSETS = [
+const CACHE_NAME = 'lyubozhayu-v3';
+const CORE_ASSETS = [
   './',
   './index.html',
   './manifest.json',
@@ -11,25 +10,20 @@ const APP_ASSETS = [
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => {
-      return Promise.all(
-        APP_ASSETS.map((asset) =>
-          cache.add(new Request(asset, { cache: 'reload' })).catch(() => null)
-        )
-      );
-    }).then(() => self.skipWaiting())
+    caches.open(CACHE_NAME)
+      .then((cache) => cache.addAll(CORE_ASSETS))
+      .then(() => self.skipWaiting())
+      .catch(() => self.skipWaiting())
   );
 });
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(
-        keys
-          .filter((key) => key !== CACHE_NAME)
-          .map((key) => caches.delete(key))
-      )
-    ).then(() => self.clients.claim())
+    caches.keys()
+      .then((keys) => Promise.all(
+        keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))
+      ))
+      .then(() => self.clients.claim())
   );
 });
 
@@ -44,52 +38,57 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Внешние запросы (например, Supabase REST API) никогда не кэшируем
-  if (url.origin !== self.location.origin) {
-    return;
-  }
+  // External origins (Supabase API etc.) bypass SW so requests fail fast cleanly
+  if (url.origin !== self.location.origin) return;
 
-  // Навигация — сначала кэш, если нет сети; при наличии сети тихо обновляем кэш
+  // Navigation: return cached app shell immediately so throttled mobile internet never stalls
   if (req.mode === 'navigate') {
     event.respondWith(
       caches.match('./index.html').then((cached) => {
-        const networkFetch = fetch(req)
+        const net = fetch(req)
           .then((res) => {
             if (res && res.ok) {
               const copy = res.clone();
-              caches.open(CACHE_NAME).then((c) => c.put('./index.html', copy));
+              caches.open(CACHE_NAME).then((c) => c.put('./index.html', copy)).catch(() => {});
             }
             return res;
           })
-          .catch(() => cached || caches.match('./'));
-
-        // При слабом/ограниченном интернете после 17:00 отдаём кэш мгновенно,
-        // а обновление подтянется в фоне.
-        return cached || networkFetch;
+          .catch(() => cached);
+        return cached || net;
       })
     );
     return;
   }
 
-  // Остальные локальные файлы (иконки, manifest) — cache-first
+  // Same-origin assets: cache-first + silent background update
   event.respondWith(
     caches.match(req).then((cached) => {
       if (cached) {
         fetch(req)
           .then((res) => {
             if (res && res.ok) {
-              caches.open(CACHE_NAME).then((c) => c.put(req, res.clone()));
+              const copy = res.clone();
+              caches.open(CACHE_NAME).then((c) => c.put(req, copy)).catch(() => {});
             }
           })
-          .catch(() => null);
+          .catch(() => {});
         return cached;
       }
-      return fetch(req).then((res) => {
-        if (res && res.ok) {
-          caches.open(CACHE_NAME).then((c) => c.put(req, res.clone()));
-        }
-        return res;
-      }).catch(() => caches.match('./index.html'));
+      return fetch(req)
+        .then((res) => {
+          if (res && res.ok) {
+            const copy = res.clone();
+            caches.open(CACHE_NAME).then((c) => c.put(req, copy)).catch(() => {});
+          }
+          return res;
+        })
+        .catch(() => caches.match('./index.html'));
     })
   );
+});
+
+self.addEventListener('message', (event) => {
+  if (event.data === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
 });
